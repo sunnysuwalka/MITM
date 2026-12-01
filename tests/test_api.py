@@ -31,14 +31,14 @@ def test_health():
 
 
 def test_batch_requires_auth():
-    resp = client.post("/v1/events/batch", json={"events": []})
+    resp = client.post("/v1/events/batch", json={"device_id": "phone-lab", "events": []})
     assert resp.status_code == 401
 
 
 def test_batch_rejects_bad_token():
     resp = client.post(
         "/v1/events/batch",
-        json={"events": []},
+        json={"device_id": "phone-lab", "events": []},
         headers={"Authorization": "Bearer wrong-token"},
     )
     assert resp.status_code == 401
@@ -46,6 +46,7 @@ def test_batch_rejects_bad_token():
 
 def test_batch_accepts_valid_event():
     body = {
+        "device_id": "phone-lab",
         "events": [
             {
                 "event_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
@@ -72,8 +73,8 @@ def test_batch_is_idempotent():
         "protocol": "dns",
         "host": "example.org",
     }
-    r1 = client.post("/v1/events/batch", json={"events": [event]}, headers=AUTH)
-    r2 = client.post("/v1/events/batch", json={"events": [event]}, headers=AUTH)
+    r1 = client.post("/v1/events/batch", json={"device_id": "phone-lab", "events": [event]}, headers=AUTH)
+    r2 = client.post("/v1/events/batch", json={"device_id": "phone-lab", "events": [event]}, headers=AUTH)
     assert r1.status_code == 200 and r2.status_code == 200
     # Querying should show exactly one document for this event_id, not two.
     results = client.get("/v1/events", params={"host": "example.org"}, headers=AUTH)
@@ -83,6 +84,7 @@ def test_batch_is_idempotent():
 
 def test_batch_partial_rejection():
     body = {
+        "device_id": "phone-lab",
         "events": [
             {
                 "event_id": "valid-0001",
@@ -116,7 +118,7 @@ def test_batch_too_large_rejected():
         }
         for i in range(600)
     ]
-    resp = client.post("/v1/events/batch", json={"events": events}, headers=AUTH)
+    resp = client.post("/v1/events/batch", json={"device_id": "phone-lab", "events": events}, headers=AUTH)
     assert resp.status_code == 413
 
 
@@ -126,6 +128,7 @@ def test_gzip_body_accepted():
 
     body = json.dumps(
         {
+            "device_id": "phone-lab",
             "events": [
                 {
                     "event_id": "gzip-test-0001",

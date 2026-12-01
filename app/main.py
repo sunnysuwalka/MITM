@@ -21,6 +21,7 @@ from __future__ import annotations
 import gzip
 import json
 import logging
+import re
 import time
 from contextlib import asynccontextmanager
 
@@ -97,6 +98,10 @@ async def ingest_batch(request: Request) -> JSONResponse:
     if not isinstance(payload, dict):
         return JSONResponse({"error": "invalid_json_body"}, status_code=400)
 
+    client_device_id = payload.get("device_id")
+    if not isinstance(client_device_id, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", client_device_id):
+        return JSONResponse({"error": "invalid_device_id"}, status_code=400)
+
     events = payload.get("events")
     if not isinstance(events, list):
         return JSONResponse({"error": "missing_events_array"}, status_code=400)
@@ -113,7 +118,7 @@ async def ingest_batch(request: Request) -> JSONResponse:
 
     for raw_event in events:
         try:
-            accepted_docs.append(validate_event(raw_event, device_id, now=now))
+            accepted_docs.append(validate_event(raw_event, client_device_id, now=now))
         except RejectedEvent as exc:
             event_id = raw_event.get("event_id") if isinstance(raw_event, dict) else None
             rejected.append({"event_id": event_id, "reason": exc.reason})
@@ -151,10 +156,11 @@ def list_events(
     request: Request,
     host: str | None = None,
     app_package: str | None = None,
+    device_id: str | None = None,
     since_ms: float | None = None,
     limit: int = 100,
 ) -> JSONResponse:
-    device_id = authenticate(request)
+    authenticate(request)  # Authentication is independent of the client-supplied log label.
     try:
         docs = db.query_events(
             device_id=device_id,
